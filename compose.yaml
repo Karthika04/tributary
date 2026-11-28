@@ -1,0 +1,107 @@
+# A 3-broker Tributary cluster with Prometheus and Grafana.
+#
+#   docker compose up -d --build     start everything (the first build takes a few minutes)
+#   docker compose ps                see what's running
+#   docker compose logs -f broker-1  follow one broker's logs
+#   docker compose down              stop (add -v to also delete the data)
+#
+# Then:
+#   brokers     localhost:9292, localhost:9293, localhost:9294
+#   Grafana     http://localhost:3000   (the Tributary dashboard opens as the home page)
+#   Prometheus  http://localhost:9090
+#
+# Two kinds of address. --cluster gives the address clients use (published on your
+# machine, so a NOT_LEADER redirect from any broker works from your terminal).
+# --peer-addresses gives the address brokers use for each other inside Docker's network.
+# Each broker listens on its own port number so the two can match.
+
+name: tributary
+
+x-broker: &broker
+  build: .
+  image: tributary:local
+  restart: unless-stopped
+  environment:
+    TRIBUTARY_LOG_FORMAT: TEXT  # JSON for one JSON object per line
+  healthcheck:
+    # The metrics endpoint opens once the broker has started.
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9404"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+
+services:
+  broker-1:
+    <<: *broker
+    command:
+      - --node-id
+      - "1"
+      - --cluster
+      - "1=localhost:9292,2=localhost:9293,3=localhost:9294"
+      - --peer-addresses
+      - "1=broker-1:9292,2=broker-2:9293,3=broker-3:9294"
+      - --data-dir
+      - "/var/lib/tributary/data"
+      - --metrics-port
+      - "9404"
+    ports: ["9292:9292"]
+    volumes: [broker-1-data:/var/lib/tributary]
+
+  broker-2:
+    <<: *broker
+    command:
+      - --node-id
+      - "2"
+      - --cluster
+      - "1=localhost:9292,2=localhost:9293,3=localhost:9294"
+      - --peer-addresses
+      - "1=broker-1:9292,2=broker-2:9293,3=broker-3:9294"
+      - --data-dir
+      - "/var/lib/tributary/data"
+      - --metrics-port
+      - "9404"
+    ports: ["9293:9293"]
+    volumes: [broker-2-data:/var/lib/tributary]
+
+  broker-3:
+    <<: *broker
+    command:
+      - --node-id
+      - "3"
+      - --cluster
+      - "1=localhost:9292,2=localhost:9293,3=localhost:9294"
+      - --peer-addresses
+      - "1=broker-1:9292,2=broker-2:9293,3=broker-3:9294"
+      - --data-dir
+      - "/var/lib/tributary/data"
+      - --metrics-port
+      - "9404"
+    ports: ["9294:9294"]
+    volumes: [broker-3-data:/var/lib/tributary]
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["9090:9090"]
+    depends_on: [broker-1, broker-2, broker-3]
+
+  grafana:
+    image: grafana/grafana:13.3.0
+    restart: unless-stopped
+    environment:
+      # Anyone on this machine can view dashboards without logging in (admin/admin to edit).
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/tributary-dashboard.json
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/tributary-dashboard.json:/var/lib/grafana/dashboards/tributary-dashboard.json:ro
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+volumes:
+  broker-1-data:
+  broker-2-data:
+  broker-3-data:

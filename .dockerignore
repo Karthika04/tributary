@@ -1,0 +1,12 @@
+# Keep the build context small: Docker compiles from source, so local build output,
+# data and results are not needed (and would make every build slower).
+.git
+.gradle
+**/build
+**/out
+.idea
+*.iml
+.DS_Store
+data
+perf-results
+chaos-results

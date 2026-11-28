@@ -1,5 +1,5 @@
 # Prometheus configuration for a 3-broker Tributary cluster. Each broker serves its
-# metrics with --metrics-port 9404 (see the docker compose setup in deploy/).
+# metrics with --metrics-port 9404 (see compose.yaml in the repository root).
 global:
   scrape_interval: 5s
   evaluation_interval: 5s

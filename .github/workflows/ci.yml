@@ -31,3 +31,37 @@ jobs:
           path: |
             **/build/reports/tests/
             **/build/reports/jacoco/
+
+  # Builds the Docker image and starts the full compose stack (3 brokers, Prometheus,
+  # Grafana), then runs deploy/smoke-test.sh against it: write, kill the Raft leader,
+  # write again, check nothing was lost and that metrics and the dashboard work.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (for the tributary CLI the smoke test uses)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the CLI
+        run: ./gradlew :cli:installDist
+
+      - name: Build the image and start the stack
+        run: docker compose up --detach --build --wait --wait-timeout 180
+
+      - name: Smoke test
+        run: deploy/smoke-test.sh
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes

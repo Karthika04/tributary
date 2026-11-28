@@ -731,7 +731,7 @@ The first runs, on a 2-CPU Linux machine, turned up four problems:
    it (17 MB/s at 64 KB, 45 MB/s at 1 MB, and four producers barely added more), so the
    default batch is now 1 MB; `lingerMs` still sends partial batches after 5 ms, and
    latency at fixed rates did not change. The real fix, several requests in flight
-   per connection, needs idempotent producers to keep order across retries (section 14).
+   per connection, needs idempotent producers to keep order across retries (section 15).
 
    | Max-rate throughput | 64 KB batches | 1 MB batches |
    |---|---:|---:|
@@ -971,9 +971,49 @@ against a real broker must produce records with no errors and sane percentiles (
 first run of the suite quietly reported 0 records/s, which is how the producer bug was
 found), and the Markdown table is right.
 
-## 14. Planned
+## 14. Deployment
 
-Docker images and a docker compose cluster with Prometheus and Grafana (Phase 7).
+### 14.1 The image
+
+`Dockerfile` has three stages. The first compiles with the full JDK 25
+(`eclipse-temurin:25-jdk-noble`) and runs `installDist` for the broker and the CLI,
+with Gradle's cache in a BuildKit cache mount so rebuilds don't download libraries
+again. The second runs `jlink` to build a Java runtime with only the modules the jars
+need: `jdeps` lists them, and a fixed list is added on top, because jdeps cannot see a
+module that a library loads by reflection (Micrometer reading
+`com.sun.management.OperatingSystemMXBean` for CPU metrics needs `jdk.management`).
+The runtime is around 50 MB instead of about 300 MB for a full JDK. The third stage is
+Ubuntu 24.04, the same release the build stage uses, so the runtime runs against the C
+library it was linked for. It runs as user `tributary` (uid 10001), keeps its data in
+the volume `/var/lib/tributary`, and starts the broker directly with `exec`, so
+`docker stop` sends SIGTERM to the JVM and the broker shuts down cleanly.
+
+### 14.2 The compose cluster
+
+`compose.yaml` runs three brokers, Prometheus and Grafana. Each broker has two
+addresses, the same split as Kafka's advertised listeners. `--cluster` gives the
+address clients use: `localhost:9292` to `9294`, published on the host, so the
+`NOT_LEADER` redirect a client gets from any broker points somewhere it can reach.
+`--peer-addresses` gives the address brokers use for each other on Docker's network
+(`broker-2:9293`). Each broker listens on its own port number, so the two addresses
+agree on the port. The flip side: inside a container, the client addresses don't
+lead to the other brokers, so the CLI is used from the host.
+
+Prometheus scrapes `/metrics` on every broker every 5 seconds. Grafana is provisioned
+at startup with the Prometheus data source and the dashboard, and opens on it.
+
+### 14.3 The smoke test
+
+A CI job builds the image, starts the stack and runs `deploy/smoke-test.sh`: write 100
+messages, kill the Raft leader's container with SIGKILL, wait for a new leader, write
+100 more through the survivors and read back exactly 200, restart the old leader and
+wait until all three brokers report 200 records, then check that Prometheus scrapes
+three healthy brokers and that Grafana has the dashboard and can reach Prometheus. It
+finds the leader through Prometheus (`tributary_raft_leader == 1`), so it also checks
+that the metrics tell the truth.
+
+## 15. Planned
+
 Several produce requests in flight per connection with idempotent producers (sequence
 numbers per producer and partition, so retries cannot reorder or duplicate), which
 would lift the one-round-trip-per-batch limit of section 11.2. Raft snapshots and log

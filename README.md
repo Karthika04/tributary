@@ -10,6 +10,41 @@ Apache Kafka.
 > 3-broker cluster that survives losing any broker, with Raft written from scratch.
 > Chaos-tested against real broker processes, and fuzzed.
 
+## Run the whole stack with Docker
+
+One command starts a 3-broker cluster, Prometheus and Grafana:
+
+```bash
+docker compose up -d --build     # the first build takes a few minutes
+```
+
+| What | Where |
+|---|---|
+| Brokers | `localhost:9292`, `localhost:9293`, `localhost:9294` |
+| Grafana dashboard | http://localhost:3000 (opens on the Tributary dashboard, no login needed) |
+| Prometheus | http://localhost:9090 |
+
+Use the cluster from your terminal with the CLI (`./gradlew :cli:installDist` first),
+then watch the dashboard move:
+
+```bash
+alias tributary=cli/build/install/tributary/bin/tributary
+export TRIBUTARY_BOOTSTRAP=localhost:9292,localhost:9293,localhost:9294
+tributary create-topic orders --partitions 3
+seq 1 100000 | sed 's/^/order-/' | tributary produce orders
+
+docker compose kill broker-1     # kill a broker (maybe the leader): writes keep working
+docker compose start broker-1    # it comes back and catches up
+docker compose down              # stop everything (add -v to delete the data too)
+```
+
+The image is built in stages: Gradle compiles the code with the full JDK, `jlink`
+cuts the Java runtime down to the modules Tributary uses (around 50 MB instead of a
+full JDK), and the final image runs as a non-root user. On every push, CI builds the
+image, starts this stack, kills the Raft leader's container in the middle of a run of
+writes and checks that nothing was lost
+([deploy/smoke-test.sh](deploy/smoke-test.sh)).
+
 ## Try it in two minutes
 
 Requires JDK 21 or newer. The Gradle wrapper downloads everything else.
@@ -197,7 +232,8 @@ TRIBUTARY_LOG_FORMAT=JSON tributary-broker    # one JSON object per log line
 
 Request rate, errors and p99 latency by API, records and bytes by topic, **consumer
 lag** by group and partition, Raft leader, term and commit progress, and JVM health,
-through Micrometer; a ready-made Grafana dashboard (`deploy/grafana/`); and logs that
+through Micrometer; a ready-made Grafana dashboard (`deploy/grafana/`, loaded
+automatically by `docker compose up`); and logs that
 carry each request's client and correlation ID. Details:
 [DESIGN.md section 12](docs/DESIGN.md#12-observability).
 
@@ -213,7 +249,8 @@ and partitions, a 3-broker cluster losing its leader in the middle of a stream o
 writes, and end-to-end tests against a real broker: long polling, restarts, retries
 while the broker is down, 50 concurrent clients, consumer-group rebalances and crashed
 members, zombie fencing, crash recovery and malformed network input. Reports land in each module's
-`build/reports/tests/test/index.html`.
+`build/reports/tests/test/index.html`. A second CI job builds the Docker image and runs
+the compose smoke test described above.
 
 ## Project layout
 
@@ -226,7 +263,9 @@ client/     TributaryClient, Producer, Consumer
 cli/        the `tributary` command-line tool
 chaos/      chaos testing: broker processes, fault-injecting proxy, checker
 bench/      tributary-perf load generator and JMH micro-benchmarks
-deploy/     Prometheus configuration and Grafana dashboard
+deploy/     Prometheus configuration, Grafana dashboard and provisioning, smoke test
+Dockerfile  multi-stage image: Gradle build, jlink runtime, non-root broker
+compose.yaml  3 brokers + Prometheus + Grafana
 docs/       design document and architecture decision records
 ```
 
@@ -240,7 +279,7 @@ docs/       design document and architecture decision records
 - [x] Chaos testing: kill -9, partitions, frozen processes, slow links; fuzzing
 - [x] Benchmarks: load generator with latency percentiles, JMH, profiling-driven fixes
 - [x] Metrics (Micrometer, Prometheus), a Grafana dashboard, JSON logs with request IDs
-- [ ] Docker Compose cluster
+- [x] Docker image and a Compose cluster with Prometheus and Grafana
 
 ## License
 

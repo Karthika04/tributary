@@ -1,0 +1,10 @@
+# Loads every dashboard JSON in /var/lib/grafana/dashboards (compose.yaml mounts
+# deploy/grafana/tributary-dashboard.json there) into a "Tributary" folder.
+apiVersion: 1
+providers:
+  - name: tributary
+    type: file
+    folder: Tributary
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
