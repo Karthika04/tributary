@@ -12,7 +12,8 @@
 #
 # Two kinds of address. --cluster gives the address clients use (published on your
 # machine, so a NOT_LEADER redirect from any broker works from your terminal).
-# --peer-addresses gives the address brokers use for each other inside Docker's network.
+# --peer-addresses gives the address a broker uses for each of the other two, inside
+# Docker's network.
 # Each broker listens on its own port number so the two can match.
 
 name: tributary
@@ -39,7 +40,7 @@ services:
       - --cluster
       - "1=localhost:9292,2=localhost:9293,3=localhost:9294"
       - --peer-addresses
-      - "1=broker-1:9292,2=broker-2:9293,3=broker-3:9294"
+      - "2=broker-2:9293,3=broker-3:9294"
       - --data-dir
       - "/var/lib/tributary/data"
       - --metrics-port
@@ -55,7 +56,7 @@ services:
       - --cluster
       - "1=localhost:9292,2=localhost:9293,3=localhost:9294"
       - --peer-addresses
-      - "1=broker-1:9292,2=broker-2:9293,3=broker-3:9294"
+      - "1=broker-1:9292,3=broker-3:9294"
       - --data-dir
       - "/var/lib/tributary/data"
       - --metrics-port
@@ -71,7 +72,7 @@ services:
       - --cluster
       - "1=localhost:9292,2=localhost:9293,3=localhost:9294"
       - --peer-addresses
-      - "1=broker-1:9292,2=broker-2:9293,3=broker-3:9294"
+      - "1=broker-1:9292,2=broker-2:9293"
       - --data-dir
       - "/var/lib/tributary/data"
       - --metrics-port
