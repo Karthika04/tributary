@@ -24,6 +24,8 @@ docker compose up -d --build     # the first build takes a few minutes
 | Grafana dashboard | http://localhost:3000 (opens on the Tributary dashboard, no login needed) |
 | Prometheus | http://localhost:9090 |
 
+![The Tributary Grafana dashboard during a 100,000-message produce](docs/images/grafana-dashboard.png)
+
 Use the cluster from your terminal with the CLI (`./gradlew :cli:installDist` first),
 then watch the dashboard move:
 
