@@ -28,26 +28,22 @@ Apache Kafka.
 
 ```mermaid
 flowchart LR
-    P["Producers<br/>(Java client, CLI)"] -->|produce| B1
-    C["Consumers<br/>(consumer groups)"] -->|fetch, commit| B1
-
+    P["Producers<br/>Java client, CLI"] -->|produce| B1
+    C["Consumers<br/>consumer groups"] -->|fetch, commit| B1
     subgraph cluster["3-broker cluster"]
-        B1["Broker 1<br/>Raft leader"]
-        B2["Broker 2<br/>follower"]
-        B3["Broker 3<br/>follower"]
-        B1 -->|replicate| B2
-        B1 -->|replicate| B3
+        B1["Broker 1<br/>Raft leader"] -->|replicate| B2["Broker 2<br/>follower"]
+        B1 -->|replicate| B3["Broker 3<br/>follower"]
     end
+    cluster -.->|/metrics| PR["Prometheus<br/>and Grafana"]
+```
 
-    subgraph inside["Inside each broker"]
-        direction TB
-        RH["Request handler<br/>one virtual thread per connection"] --> RN["Raft log<br/>group commit: one fsync for many writes"]
-        RN -->|committed on a majority| SM["State machine<br/>applies each command"]
-        SM --> LOG[("Commit log per partition<br/>segments + memory-mapped index")]
-    end
+Inside each broker, a write passes through four stages:
 
-    B1 -.- inside
-    B1 -->|/metrics| PR["Prometheus"] --> G["Grafana"]
+```mermaid
+flowchart LR
+    RH["Request handler<br/>a virtual thread<br/>per connection"] --> RL["Raft log<br/>one fsync for<br/>many writes"]
+    RL -->|"majority<br/>has it"| SM["State machine<br/>applies the<br/>command"]
+    SM --> LOG[("Partition log<br/>segments and a<br/>mapped index")]
 ```
 
 A write travels like this:
