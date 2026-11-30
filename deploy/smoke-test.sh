@@ -105,7 +105,8 @@ retry 90 expect 'count(sum by (instance) (tributary_partition_end_offset{topic="
 
 step "Checking Grafana"
 retry 60 curl -fsS "$grafana/api/health" > /dev/null || fail "Grafana is not healthy"
-uid=$(curl -fsS -u "$grafana_auth" "$grafana/api/search?query=Tributary" | jq -r '.[0].uid // empty')
+# Ask for the dashboard by its uid: a search for "Tributary" also finds the folder.
+uid=$(curl -fsS -u "$grafana_auth" "$grafana/api/dashboards/uid/tributary-overview" | jq -r '.dashboard.uid // empty')
 [[ "$uid" == tributary-overview ]] || fail "dashboard not provisioned (got '$uid')"
 datasource=$(curl -fsS -u "$grafana_auth" "$grafana/api/datasources/uid/prometheus/health" | jq -r '.status // empty')
 [[ "$datasource" == OK ]] || fail "Grafana cannot reach Prometheus (got '$datasource')"
