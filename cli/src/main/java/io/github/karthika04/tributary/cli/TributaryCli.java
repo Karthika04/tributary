@@ -9,6 +9,7 @@ import io.github.karthika04.tributary.client.ProducerConfig;
 import io.github.karthika04.tributary.client.RecordMetadata;
 import io.github.karthika04.tributary.client.TributaryClient;
 import io.github.karthika04.tributary.client.TributaryException;
+import io.github.karthika04.tributary.client.TributaryVersion;
 import io.github.karthika04.tributary.protocol.PartitionOffset;
 import io.github.karthika04.tributary.protocol.Response;
 import io.github.karthika04.tributary.protocol.TopicPartition;
@@ -67,6 +68,10 @@ public final class TributaryCli {
     }
 
     int run(String[] argv) {
+        if (argv.length == 1 && (argv[0].equals("--version") || argv[0].equals("version"))) {
+            out.println("tributary " + TributaryVersion.get());
+            return OK;
+        }
         Args args;
         try {
             args = Args.parse(argv);
@@ -288,6 +293,7 @@ public final class TributaryCli {
                   [--print-metadata]                      show partition, offset and key too
               offsets <topic>                             show each partition's offset range
               lag <group> <topic>                         show how far behind a consumer group is
+              version                                     print the version
 
             --bootstrap defaults to localhost:9292 or the TRIBUTARY_BOOTSTRAP environment variable.""";
 

@@ -51,6 +51,12 @@ class BrokerMainTest {
     }
 
     @Test
+    void reportsItsVersion() {
+        assertTrue(BrokerMain.versionLine().matches("tributary-broker \\S+"), BrokerMain.versionLine());
+        assertTrue(BrokerMain.usage().contains("--version"));
+    }
+
+    @Test
     void metricsAreServedOnlyWhenAskedFor() {
         assertEquals(-1, BrokerMain.metricsPort(new String[] {"--port", "9300"}));
         String[] args = {"--port", "9300", "--metrics-port", "9400"};

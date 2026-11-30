@@ -131,6 +131,15 @@ class TributaryCliTest {
     }
 
     @Test
+    void printsItsVersion() {
+        for (String command : new String[] {"--version", "version"}) {
+            Result result = run(null, "", command);
+            assertEquals(0, result.exitCode(), result.err());
+            assertTrue(result.out().matches("tributary \\S+\\R"), result.out());
+        }
+    }
+
+    @Test
     void reportsAnUnreachableBroker() {
         Result result = run(null, "", "topics");
 

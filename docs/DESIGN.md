@@ -882,7 +882,7 @@ than one second, so these are easy to find.
 
 ## 13. Testing
 
-175 automated tests across the modules.
+177 automated tests across the modules.
 
 Storage (47), including:
 
@@ -931,7 +931,7 @@ a follower; committed group offsets survive failover; without a majority nothing
 acknowledged, and writes resume when a majority returns. Making the broker acknowledge
 a produce before it commits makes three of these fail.
 
-Broker (28), against a real broker on a random port: topic errors; broker timestamps;
+Broker (29), against a real broker on a random port: topic errors; broker timestamps;
 compression both ways; a waiting fetch returns as soon as data arrives and gives up on
 time; shutdown wakes waiting fetches; data survives a restart; background retention;
 50 concurrent clients; malformed requests get an error and the connection keeps
@@ -959,7 +959,7 @@ exactly once; a restarted consumer resumes from its group's commit; separate gro
 each get everything; `close()` moves partitions immediately; a crashed member's
 partitions move only after its session times out.
 
-CLI (6): create, list, produce from arguments and stdin, consume, consume with a group
+CLI (7): version, create, list, produce from arguments and stdin, consume, consume with a group
 and resume, lag, offsets, error exit codes, unreachable broker.
 
 Chaos (12): the checker detects each kind of violation from hand-made data (who checks
@@ -1011,6 +1011,30 @@ wait until all three brokers report 200 records, then check that Prometheus scra
 three healthy brokers and that Grafana has the dashboard and can reach Prometheus. It
 finds the leader through Prometheus (`tributary_raft_leader == 1`), so it also checks
 that the metrics tell the truth.
+
+### 14.4 Releases
+
+A release is a git tag, `vMAJOR.MINOR.PATCH`, following semantic versioning: the major
+version changes for a break in the wire protocol, the client API or the on-disk
+format. Pushing the tag starts `.github/workflows/release.yml`:
+
+1. The version comes from the tag and reaches Gradle as `-PreleaseVersion`; every other
+   build is `0.1.0-SNAPSHOT`. Each jar's manifest records it, and
+   `tributary --version` and `tributary-broker --version` read it back from there.
+2. The whole build and every test runs at that version. The broker and CLI packages
+   (`.zip` and `.tar`) go into a GitHub release with a `SHA256SUMS` file, after a check
+   that the packaged CLI reports the tagged version. The release notes are that
+   version's section of `CHANGELOG.md`, and the release fails if the section is missing.
+3. The Docker image is built for amd64 and arm64 and pushed to
+   `ghcr.io/karthika04/tributary` as `1.0.0`, `1.0` and `latest`. The jars are the
+   same on every CPU, so Gradle runs once, natively (`--platform=$BUILDPLATFORM`); only
+   the jlink stage, whose output is CPU-specific, runs per target, the arm64 one under
+   QEMU. The last step runs the pushed image on both CPUs and checks its version.
+
+We use GitHub's own tools here (the `gh` CLI and Docker's actions) rather than a release
+tool such as JReleaser. JReleaser earns its setup when a project publishes to Maven
+Central, Homebrew or SDKMAN, signs artifacts and generates changelogs from commits;
+Tributary publishes to GitHub only, and keeps its changelog by hand.
 
 ## 15. Planned
 

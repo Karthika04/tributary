@@ -4,7 +4,9 @@
 
 allprojects {
     group = "io.github.karthika04.tributary"
-    version = "0.1.0-SNAPSHOT"
+    // A release passes -PreleaseVersion=1.2.3 (the release workflow takes it from the
+    // git tag v1.2.3). Every other build is a snapshot.
+    version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
 }
 
 subprojects {
@@ -14,6 +16,19 @@ subprojects {
         options.release = 21
         options.encoding = "UTF-8"
         options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-serial", "-Xlint:-processing"))
+    }
+
+    // Record the version in every jar, so a running program can report it
+    // (TributaryVersion reads it back).
+    tasks.withType<Jar>().configureEach {
+        val title = project.name
+        val implementationVersion = project.version.toString()
+        manifest {
+            attributes(
+                "Implementation-Title" to title,
+                "Implementation-Version" to implementationVersion,
+            )
+        }
     }
 
     tasks.withType<Test>().configureEach {

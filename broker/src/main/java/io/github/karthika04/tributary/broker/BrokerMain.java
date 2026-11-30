@@ -1,9 +1,11 @@
 package io.github.karthika04.tributary.broker;
 
+import io.github.karthika04.tributary.client.TributaryVersion;
 import io.github.karthika04.tributary.storage.LogConfig;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -26,6 +28,10 @@ public final class BrokerMain {
     }
 
     public static void main(String[] args) throws IOException, InterruptedException {
+        if (Arrays.asList(args).contains("--version")) {
+            System.out.println(versionLine());
+            return;
+        }
         BrokerConfig config;
         int metricsPort;
         try {
@@ -175,6 +181,10 @@ public final class BrokerMain {
         return args[index];
     }
 
+    static String versionLine() {
+        return "tributary-broker " + TributaryVersion.get();
+    }
+
     static String usage() {
         return """
                 usage: tributary-broker [options]
@@ -192,6 +202,7 @@ public final class BrokerMain {
                   --peer-addresses LIST  reach these peers at other addresses than --cluster
                                          gives (another network, or a test proxy), e.g.
                                          2=10.0.0.2:9292,3=10.0.0.3:9292
+                  --version              print the version
                   --help                 show this message""";
     }
 }

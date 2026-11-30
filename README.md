@@ -1,6 +1,7 @@
 # Tributary
 
 [![CI](https://github.com/Karthika04/tributary/actions/workflows/ci.yml/badge.svg)](https://github.com/Karthika04/tributary/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Karthika04/tributary)](https://github.com/Karthika04/tributary/releases)
 
 A distributed, fault-tolerant message queue built from scratch in Java, in the style of
 Apache Kafka.
@@ -46,6 +47,20 @@ full JDK), and the final image runs as a non-root user. On every push, CI builds
 image, starts this stack, kills the Raft leader's container in the middle of a run of
 writes and checks that nothing was lost
 ([deploy/smoke-test.sh](deploy/smoke-test.sh)).
+
+## Download a release
+
+Each [release](https://github.com/Karthika04/tributary/releases) has the broker and the
+CLI as `.zip` and `.tar` packages (they need Java 21 or newer), with SHA-256 checksums,
+and a Docker image for Intel/AMD and ARM machines (Apple Silicon included):
+
+```bash
+docker run -p 9292:9292 -p 9404:9404 ghcr.io/karthika04/tributary:1.0.0
+```
+
+Releases are made by pushing a version tag: a workflow builds and tests that version,
+publishes the packages with the notes from [CHANGELOG.md](CHANGELOG.md), and pushes the
+image ([DESIGN.md section 14.4](docs/DESIGN.md#144-releases)).
 
 ## Try it in two minutes
 
@@ -245,7 +260,7 @@ carry each request's client and correlation ID. Details:
 ./gradlew build
 ```
 
-Compiles every module and runs 175 tests, including every chaos fault once against
+Compiles every module and runs 177 tests, including every chaos fault once against
 real broker processes, fuzzing of every decoder, Raft safety under random crashes
 and partitions, a 3-broker cluster losing its leader in the middle of a stream of
 writes, and end-to-end tests against a real broker: long polling, restarts, retries
@@ -268,6 +283,7 @@ bench/      tributary-perf load generator and JMH micro-benchmarks
 deploy/     Prometheus configuration, Grafana dashboard and provisioning, smoke test
 Dockerfile  multi-stage image: Gradle build, jlink runtime, non-root broker
 compose.yaml  3 brokers + Prometheus + Grafana
+CHANGELOG.md  what changed in each release
 docs/       design document and architecture decision records
 ```
 
@@ -282,6 +298,7 @@ docs/       design document and architecture decision records
 - [x] Benchmarks: load generator with latency percentiles, JMH, profiling-driven fixes
 - [x] Metrics (Micrometer, Prometheus), a Grafana dashboard, JSON logs with request IDs
 - [x] Docker image and a Compose cluster with Prometheus and Grafana
+- [x] Versioned releases: packages, checksums and a multi-CPU image
 
 ## License
 
