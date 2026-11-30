@@ -57,3 +57,6 @@ We had three constraints:
   only for timeouts, so this matters less than for systems that do.
 - **The upgrade path is clear.** Docker images and a Compose cluster come in Phase 7;
   the same faults could then be driven through Toxiproxy or Jepsen against containers.
+  *Update (v1.0.0): the image and the Compose cluster exist (DESIGN.md section 14),
+  and CI kills the Raft leader's container on every push. The chaos harness itself
+  still drives real processes, as decided here.*

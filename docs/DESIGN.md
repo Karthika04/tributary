@@ -4,9 +4,10 @@ Tributary is a distributed, fault-tolerant message queue in the style of Apache 
 written from scratch in Java. This document explains what it does, how it is built,
 and why each major decision was made.
 
-Status: **v5: storage engine, wire protocol, broker, client library, CLI, consumer groups
-and Raft replication across a 3-broker cluster complete, chaos-tested and fuzzed.**
-Later sections are marked *planned*.
+Status: **version 1.0.0.** Storage engine, wire protocol, broker, client library, CLI,
+consumer groups and Raft replication across a 3-broker cluster, chaos-tested, fuzzed,
+benchmarked, observable, and packaged as Docker images and versioned releases. What
+is not built yet is listed in section 15.
 
 ## 1. Goals
 
@@ -861,7 +862,7 @@ traffic (records and bytes per second by topic), requests (rate, errors by code,
 latency by API from the histogram), consumers (lag by group and by partition), Raft
 (leader, term, leader changes, commit and applied indexes), and the JVM (heap, GC
 pause time, CPU). `deploy/prometheus/prometheus.yml` scrapes a 3-broker cluster. Both
-run together under docker compose in Phase 7.
+run together with `docker compose up` (section 14.2).
 
 ### 12.3 Logs
 

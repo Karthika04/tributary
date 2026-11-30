@@ -36,5 +36,8 @@ body layout per request type. It is implemented with the JDK only.
   bombs).
 - No automatic client generation for other languages. A non-Java client would follow
   the format in DESIGN.md section 5.
-- gRPC still appears later: Apache Ratis, used for Raft replication between brokers
-  (Phase 4), communicates over gRPC.
+- ~~gRPC still appears later: Apache Ratis, used for Raft replication between brokers
+  (Phase 4), communicates over gRPC.~~ *Update: superseded by
+  [ADR 0003](0003-raft-from-scratch-single-group.md). Raft was written from scratch
+  instead of using Ratis, and its messages travel over this same protocol, so
+  Tributary uses gRPC nowhere.*

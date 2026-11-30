@@ -6,10 +6,67 @@
 A distributed, fault-tolerant message queue built from scratch in Java, in the style of
 Apache Kafka.
 
-> **Status:** a working replicated message queue: crash-safe storage, a binary TCP
-> protocol, a broker with consumer groups, a Java client library, a CLI, and a
-> 3-broker cluster that survives losing any broker, with Raft written from scratch.
-> Chaos-tested against real broker processes, and fuzzed.
+> **Status:** version 1.0.0 is [released](https://github.com/Karthika04/tributary/releases):
+> crash-safe storage, a binary TCP protocol, a broker with consumer groups, a Java
+> client library, a CLI, and a 3-broker cluster that survives losing any broker, with
+> Raft written from scratch. Chaos-tested against real broker processes, and fuzzed.
+
+## At a glance
+
+- **No lost writes:** 500 chaos rounds of killed, frozen and cut-off brokers, 2.46
+  million acknowledged writes, 0 lost.
+- **Fast:** 3.3 million records per second and a 7 ms end-to-end p99 on one broker
+  (MacBook Pro, M3 Pro).
+- **Built from first principles:** the storage engine, wire protocol and Raft consensus
+  use only the JDK. Libraries appear only for measuring and observing.
+- **Tested on every push:** 177 tests, plus a CI job that starts the Docker cluster,
+  kills the Raft leader mid-stream and checks that nothing was lost.
+- **One command to run:** `docker compose up` starts 3 brokers, Prometheus and a
+  Grafana dashboard.
+
+## How it works
+
+```mermaid
+flowchart LR
+    P["Producers<br/>(Java client, CLI)"] -->|produce| B1
+    C["Consumers<br/>(consumer groups)"] -->|fetch, commit| B1
+
+    subgraph cluster["3-broker cluster"]
+        B1["Broker 1<br/>Raft leader"]
+        B2["Broker 2<br/>follower"]
+        B3["Broker 3<br/>follower"]
+        B1 -->|replicate| B2
+        B1 -->|replicate| B3
+    end
+
+    subgraph inside["Inside each broker"]
+        direction TB
+        RH["Request handler<br/>one virtual thread per connection"] --> RN["Raft log<br/>group commit: one fsync for many writes"]
+        RN -->|committed on a majority| SM["State machine<br/>applies each command"]
+        SM --> LOG[("Commit log per partition<br/>segments + memory-mapped index")]
+    end
+
+    B1 -.- inside
+    B1 -->|/metrics| PR["Prometheus"] --> G["Grafana"]
+```
+
+A write travels like this:
+
+1. The client sends a batch over a custom binary protocol to the leader. Any other
+   broker answers `NOT_LEADER` with the leader's address, and the client retries there.
+2. The leader appends the batch to its Raft log and sends it to both followers.
+   Waiting writes share one `fsync`, so a slow disk doesn't cost one flush per write.
+3. Once a majority (2 of 3) has the batch on disk, it is committed. Every broker then
+   applies it to that partition's commit log, and the leader acknowledges the client.
+4. Consumers read from the partition logs by offset, through a memory-mapped index.
+   Consumer groups split partitions between members and store their committed offsets
+   in the log too, so they survive restarts and leader changes.
+
+If the leader dies, the followers stop hearing its heartbeats and elect a new one, and
+clients find it on their own: writes pause for 1.5 seconds (median, from the chaos
+tests) and lose nothing. The details, with the reasoning
+behind each choice, are in [docs/DESIGN.md](docs/DESIGN.md) and the
+[architecture decision records](docs/adr/).
 
 ## Run the whole stack with Docker
 
@@ -42,8 +99,8 @@ docker compose down              # stop everything (add -v to delete the data to
 ```
 
 The image is built in stages: Gradle compiles the code with the full JDK, `jlink`
-cuts the Java runtime down to the modules Tributary uses (around 50 MB instead of a
-full JDK), and the final image runs as a non-root user. On every push, CI builds the
+cuts the Java runtime down to the modules Tributary uses, and the final image runs as
+a non-root user. The whole image is 72.5 MB compressed. On every push, CI builds the
 image, starts this stack, kills the Raft leader's container in the middle of a run of
 writes and checks that nothing was lost
 ([deploy/smoke-test.sh](deploy/smoke-test.sh)).
@@ -114,7 +171,7 @@ seq 1 5 | sed 's/^/order-/' | tributary produce orders
 One broker logs `is the leader`. Press Ctrl+C in its terminal, then keep going:
 
 ```bash
-seq 6 8 | sed 's/^/order-/' | tributary produce orders   # a new leader takes over in about a second
+seq 6 8 | sed 's/^/order-/' | tributary produce orders   # a new leader takes over within a couple of seconds
 tributary consume orders --from-beginning --max-messages 8  # all 8 are there
 ```
 
@@ -299,6 +356,10 @@ docs/       design document and architecture decision records
 - [x] Metrics (Micrometer, Prometheus), a Grafana dashboard, JSON logs with request IDs
 - [x] Docker image and a Compose cluster with Prometheus and Grafana
 - [x] Versioned releases: packages, checksums and a multi-CPU image
+- [ ] TLS between clients and brokers, and between brokers
+- [ ] Idempotent producers (several requests in flight without duplicates)
+- [ ] Per-partition leaders, to spread writes across brokers
+- [ ] Kubernetes manifests
 
 ## License
 
